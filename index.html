@@ -3,52 +3,480 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>English Vocabulary Recognition (50 Classes)</title>
+  <title>SnapVocab AI — English Vocabulary Recognition</title>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 40px auto; padding: 0 16px; text-align: center; background: #f8fafc; color: #0f172a; }
-    .card { background: white; padding: 24px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
-    img { max-width: 240px; max-height: 240px; border-radius: 12px; margin: 16px auto; display: none; border: 1px solid #e2e8f0; }
-    input[type="file"] { margin: 12px 0; }
-    .result { text-align: left; margin-top: 20px; }
-    .bar-wrap { margin-bottom: 10px; }
-    .label-row { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
-    .bar-bg { background: #e2e8f0; border-radius: 999px; height: 10px; overflow: hidden; }
-    .bar-fill { background: #2563eb; height: 100%; border-radius: 999px; }
-    .status { font-size: 13px; color: #64748b; margin-bottom: 12px; }
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-soft: #eef2ff;
+      --accent: #0ea5e9;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --success: #10b981;
+      --success-soft: #ecfdf5;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top left, #e0e7ff 0%, #f8fafc 45%, #f1f5f9 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 28px 16px 48px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+      letter-spacing: 0.3px;
+    }
+
+    .header h1 {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--text-main);
+      margin-bottom: 6px;
+    }
+
+    .header p {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Main Card */
+    .card {
+      background: var(--surface);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.08), 0 0 1px rgba(15, 23, 42, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+
+    /* Status Pill */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #f8fafc;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+      transition: all 0.25s ease;
+    }
+
+    .status-bar.ready {
+      background: var(--success-soft);
+      color: #065f46;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+
+    .status-bar.ready .dot {
+      background: var(--success);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+    }
+
+    .status-bar.loading .dot {
+      background: var(--primary);
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.5; }
+    }
+
+    /* Upload Dropzone */
+    .dropzone {
+      position: relative;
+      border: 2px dashed #cbd5e1;
+      border-radius: 18px;
+      padding: 28px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: #f8fafc;
+    }
+
+    .dropzone:hover:not(.disabled), .dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .dropzone.disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .dropzone.disabled input[type="file"] {
+      pointer-events: none;
+    }
+
+    .upload-icon {
+      width: 48px;
+      height: 48px;
+      background: white;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.12);
+      color: var(--primary);
+    }
+
+    .dropzone h3 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .dropzone span {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    /* Preview Box */
+    .preview-wrapper {
+      display: none;
+      margin-top: 18px;
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #0f172a;
+      border: 1px solid var(--border);
+    }
+
+    .preview-wrapper img {
+      width: 100%;
+      max-height: 260px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .change-btn {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(6px);
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    /* Top-1 Hero Result */
+    .results-section {
+      display: none;
+      margin-top: 22px;
+      animation: fadeUp 0.35s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hero-result {
+      background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%);
+      color: white;
+      padding: 20px;
+      border-radius: 18px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 12px 24px -8px rgba(79, 70, 229, 0.4);
+    }
+
+    .hero-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      opacity: 0.85;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .hero-word {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      text-transform: capitalize;
+    }
+
+    .hero-conf {
+      font-size: 13px;
+      opacity: 0.9;
+      margin-top: 2px;
+      font-weight: 500;
+    }
+
+    .speak-btn {
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: white;
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .speak-btn:hover {
+      background: rgba(255, 255, 255, 0.3);
+      transform: scale(1.05);
+    }
+
+    .speak-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Other Predictions List */
+    .list-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .pred-item {
+      margin-bottom: 12px;
+    }
+
+    .pred-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .pred-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+
+    .pred-word-btn {
+      background: none;
+      border: none;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-transform: capitalize;
+      padding: 0;
+    }
+
+    .pred-word-btn:hover {
+      color: var(--primary);
+    }
+
+    .pred-pct {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+    }
+
+    .bar-track {
+      height: 8px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #6366f1, #38bdf8);
+      border-radius: 999px;
+      transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .footer {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h2>📚 English Vocabulary Recognition</h2>
-    <p class="status" id="status">Loading EfficientNetB0 model...</p>
-    <input type="file" id="upload" accept="image/*" capture="environment" disabled />
-    <img id="preview" alt="Preview" />
-    <div class="result" id="results"></div>
+  <div class="container">
+    <div class="header">
+      <div class="badge">✨ AI Visual Dictionary • 50 Words</div>
+      <h1>SnapVocab AI</h1>
+      <p>Take a photo or upload an object to learn its English vocabulary & pronunciation.</p>
+    </div>
+
+    <div class="card">
+      <div class="status-bar loading" id="statusBar">
+        <span class="dot"></span>
+        <span id="statusText">Loading AI model...</span>
+      </div>
+
+      <div class="dropzone disabled" id="dropzone">
+        <input type="file" id="upload" accept="image/*" capture="environment" disabled />
+        <div class="upload-icon">
+          <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+        </div>
+        <h3>Tap to Take Photo or Upload</h3>
+        <span>Supports JPG, PNG, WEBP • Runs instantly on device</span>
+      </div>
+
+      <div class="preview-wrapper" id="previewWrapper">
+        <img id="preview" alt="Uploaded object" />
+        <button type="button" class="change-btn" onclick="document.getElementById('upload').click()">Change Photo</button>
+      </div>
+
+      <div class="results-section" id="resultsSection">
+        <div class="hero-result" id="heroResult"></div>
+        <div class="list-title">Top-5 Confidence Breakdown (Tap word to listen)</div>
+        <div id="resultsList"></div>
+      </div>
+    </div>
+
+    <div class="footer">Powered by EfficientNetB0 & TensorFlow.js</div>
   </div>
 
   <script>
     let model, classes;
 
-    async function init() {
-      model = await tf.loadGraphModel('./model/model.json');
-      const res = await fetch('./classes.json');
-      classes = await res.json();
-      document.getElementById('status').innerText = '✅ Model ready! Upload or take a photo.';
-      document.getElementById('upload').disabled = false;
+    function speakWord(word) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(word.replace(/_/g, ' '));
+      utterance.lang = 'en-US';
+      utterance.rate = 0.92;
+      window.speechSynthesis.speak(utterance);
     }
+
+    async function init() {
+      const statusBar = document.getElementById('statusBar');
+      const statusText = document.getElementById('statusText');
+      const dropzone = document.getElementById('dropzone');
+      const upload = document.getElementById('upload');
+
+      try {
+        model = await tf.loadGraphModel('./model/model.json');
+        const res = await fetch('./classes.json');
+        classes = await res.json();
+
+        statusBar.className = 'status-bar ready';
+        statusText.innerText = 'AI Model Ready — Snap or upload an image';
+        dropzone.classList.remove('disabled');
+        upload.disabled = false;
+      } catch (err) {
+        statusBar.className = 'status-bar';
+        statusText.innerText = 'Failed to load model. Please refresh.';
+        console.error(err);
+      }
+    }
+
+    const dropzone = document.getElementById('dropzone');
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropzone.addEventListener(evt, e => {
+        e.preventDefault();
+        if (!dropzone.classList.contains('disabled')) dropzone.classList.add('dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropzone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+      });
+    });
 
     document.getElementById('upload').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
+
       const img = document.getElementById('preview');
+      const previewWrapper = document.getElementById('previewWrapper');
       img.src = URL.createObjectURL(file);
-      img.style.display = 'block';
+      previewWrapper.style.display = 'block';
+      dropzone.style.display = 'none';
+
       img.onload = () => predict(img);
     });
 
     async function predict(imgElement) {
-      document.getElementById('status').innerText = 'Analyzing image...';
+      const statusBar = document.getElementById('statusBar');
+      const statusText = document.getElementById('statusText');
+      statusBar.className = 'status-bar loading';
+      statusText.innerText = 'Identifying object...';
+
+      await new Promise(r => setTimeout(r, 40));
+
       const probs = tf.tidy(() => {
         const tensor = tf.browser.fromPixels(imgElement)
           .resizeBilinear([224, 224])
@@ -58,21 +486,52 @@
       });
 
       const top5 = Array.from(probs)
-        .map((p, i) => ({ label: classes[i], prob: p }))
+        .map((p, i) => ({ label: classes[i].replace(/_/g, ' '), prob: p }))
         .sort((a, b) => b.prob - a.prob)
         .slice(0, 5);
 
-      const container = document.getElementById('results');
-      container.innerHTML = '<h4>Top-5 Vocabulary Predictions:</h4>';
+      const best = top5[0];
+      const bestPct = (best.prob * 100).toFixed(1);
+
+      document.getElementById('heroResult').innerHTML = `
+        <div>
+          <div class="hero-label">Detected Vocabulary</div>
+          <div class="hero-word">${best.label}</div>
+          <div class="hero-conf">Confidence: ${bestPct}%</div>
+        </div>
+        <button type="button" class="speak-btn" onclick="speakWord('${best.label}')" title="Listen pronunciation">
+          <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+        </button>
+      `;
+
+      const listContainer = document.getElementById('resultsList');
+      listContainer.innerHTML = '';
       top5.forEach(item => {
-        const pct = (item.prob * 100).toFixed(2);
-        container.innerHTML += `
-          <div class="bar-wrap">
-            <div class="label-row"><span>${item.label}</span><span>${pct}%</span></div>
-            <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
-          </div>`;
+        const pct = (item.prob * 100).toFixed(1);
+        listContainer.innerHTML += `
+          <div class="pred-item">
+            <div class="pred-header">
+              <button type="button" class="pred-word-btn" onclick="speakWord('${item.label}')">
+                <span>${item.label}</span>
+                <span style="font-size:12px; opacity:0.6;">🔊</span>
+              </button>
+              <span class="pred-pct">${pct}%</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
       });
-      document.getElementById('status').innerText = '✅ Done!';
+
+      document.getElementById('resultsSection').style.display = 'block';
+      statusBar.className = 'status-bar ready';
+      statusText.innerText = 'Identification complete!';
+      speakWord(best.label);
     }
 
     init();
