@@ -41,7 +41,6 @@
       max-width: 480px;
     }
 
-    /* Header */
     .header {
       text-align: center;
       margin-bottom: 24px;
@@ -75,7 +74,6 @@
       line-height: 1.5;
     }
 
-    /* Main Card */
     .card {
       background: var(--surface);
       border-radius: 24px;
@@ -84,7 +82,6 @@
       border: 1px solid rgba(255, 255, 255, 0.8);
     }
 
-    /* Status Pill */
     .status-bar {
       display: flex;
       align-items: center;
@@ -127,7 +124,6 @@
       50% { transform: scale(1.4); opacity: 0.5; }
     }
 
-    /* Upload Dropzone */
     .dropzone {
       position: relative;
       border: 2px dashed #cbd5e1;
@@ -184,9 +180,21 @@
     .dropzone span {
       font-size: 12.5px;
       color: var(--text-muted);
+      display: block;
     }
 
-    /* Preview Box */
+    .kbd-hint {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--primary);
+      background: white;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid #e0e7ff;
+    }
+
     .preview-wrapper {
       display: none;
       margin-top: 18px;
@@ -209,7 +217,7 @@
       position: absolute;
       bottom: 10px;
       right: 10px;
-      background: rgba(15, 23, 42, 0.75);
+      background: rgba(15, 23, 42, 0.78);
       backdrop-filter: blur(6px);
       color: white;
       border: none;
@@ -221,7 +229,6 @@
       font-family: inherit;
     }
 
-    /* Top-1 Hero Result */
     .results-section {
       display: none;
       margin-top: 22px;
@@ -293,7 +300,6 @@
       transform: scale(0.95);
     }
 
-    /* Other Predictions List */
     .list-title {
       font-size: 12px;
       font-weight: 700;
@@ -372,7 +378,7 @@
     <div class="header">
       <div class="badge">✨ AI Visual Dictionary • 50 Words</div>
       <h1>SnapVocab AI</h1>
-      <p>Take a photo or upload an object to learn its English vocabulary & pronunciation.</p>
+      <p>Take a photo, upload, or paste an image to learn its English vocabulary & pronunciation.</p>
     </div>
 
     <div class="card">
@@ -391,11 +397,12 @@
         </div>
         <h3>Tap to Take Photo or Upload</h3>
         <span>Supports JPG, PNG, WEBP • Runs instantly on device</span>
+        <div class="kbd-hint">📋 Or press Ctrl + V anywhere to paste image</div>
       </div>
 
       <div class="preview-wrapper" id="previewWrapper">
         <img id="preview" alt="Uploaded object" />
-        <button type="button" class="change-btn" onclick="document.getElementById('upload').click()">Change Photo</button>
+        <button type="button" class="change-btn" onclick="document.getElementById('upload').click()">Change / Ctrl+V</button>
       </div>
 
       <div class="results-section" id="resultsSection">
@@ -409,7 +416,7 @@
   </div>
 
   <script>
-    let model, classes;
+    let model, classes, isModelReady = false;
 
     function speakWord(word) {
       if (!('speechSynthesis' in window)) return;
@@ -418,6 +425,20 @@
       utterance.lang = 'en-US';
       utterance.rate = 0.92;
       window.speechSynthesis.speak(utterance);
+    }
+
+    function handleImageFile(file) {
+      if (!file || !file.type.startsWith('image/') || !isModelReady) return;
+
+      const img = document.getElementById('preview');
+      const previewWrapper = document.getElementById('previewWrapper');
+      const dropzone = document.getElementById('dropzone');
+
+      img.src = URL.createObjectURL(file);
+      previewWrapper.style.display = 'block';
+      dropzone.style.display = 'none';
+
+      img.onload = () => predict(img);
     }
 
     async function init() {
@@ -431,8 +452,9 @@
         const res = await fetch('./classes.json');
         classes = await res.json();
 
+        isModelReady = true;
         statusBar.className = 'status-bar ready';
-        statusText.innerText = 'AI Model Ready — Snap or upload an image';
+        statusText.innerText = 'AI Model Ready — Upload or Paste (Ctrl+V)';
         dropzone.classList.remove('disabled');
         upload.disabled = false;
       } catch (err) {
@@ -442,31 +464,41 @@
       }
     }
 
+    // 1. Pilih file / kamera
+    document.getElementById('upload').addEventListener('change', (e) => {
+      handleImageFile(e.target.files[0]);
+    });
+
+    // 2. Drag & drop file
     const dropzone = document.getElementById('dropzone');
     ['dragenter', 'dragover'].forEach(evt => {
       dropzone.addEventListener(evt, e => {
         e.preventDefault();
-        if (!dropzone.classList.contains('disabled')) dropzone.classList.add('dragover');
+        if (isModelReady) dropzone.classList.add('dragover');
       });
     });
     ['dragleave', 'drop'].forEach(evt => {
       dropzone.addEventListener(evt, e => {
         e.preventDefault();
         dropzone.classList.remove('dragover');
+        if (evt === 'drop' && e.dataTransfer.files.length > 0) {
+          handleImageFile(e.dataTransfer.files[0]);
+        }
       });
     });
 
-    document.getElementById('upload').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
+    // 3. Paste gambar dari clipboard (Ctrl+V / Cmd+V) di mana saja di halaman
+    window.addEventListener('paste', (e) => {
+      const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items;
+      if (!items) return;
 
-      const img = document.getElementById('preview');
-      const previewWrapper = document.getElementById('previewWrapper');
-      img.src = URL.createObjectURL(file);
-      previewWrapper.style.display = 'block';
-      dropzone.style.display = 'none';
-
-      img.onload = () => predict(img);
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const blob = item.getAsFile();
+          handleImageFile(blob);
+          break;
+        }
+      }
     });
 
     async function predict(imgElement) {
@@ -530,7 +562,7 @@
 
       document.getElementById('resultsSection').style.display = 'block';
       statusBar.className = 'status-bar ready';
-      statusText.innerText = 'Identification complete!';
+      statusText.innerText = 'Identification complete! Press Ctrl+V to test another';
       speakWord(best.label);
     }
 
