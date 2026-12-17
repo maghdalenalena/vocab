@@ -440,123 +440,65 @@
 
   <script>
     let model, classes, isModelReady = false;
-    const translationCache = new Map();
 
-    // Kamus cepat Bahasa Inggris -> Bahasa Indonesia untuk kosakata umum
+    // Kamus sesuai Tabel 3.1 (dengan 'mop' dipertahankan dan 'laptop' ditambahkan)
     const localDictionary = {
-      'apple': 'apel',
-      'banana': 'pisang',
-      'orange': 'jeruk',
-      'grape': 'anggur',
-      'grapes': 'anggur',
-      'strawberry': 'stroberi',
-      'watermelon': 'semangka',
-      'pineapple': 'nanas',
-      'mango': 'mangga',
-      'lemon': 'lemon',
       'book': 'buku',
       'pen': 'pulpen',
       'pencil': 'pensil',
-      'chair': 'kursi',
-      'table': 'meja',
-      'desk': 'meja tulis',
-      'bed': 'kasur / tempat tidur',
-      'sofa': 'sofa',
-      'couch': 'sofa',
-      'cat': 'kucing',
-      'dog': 'anjing',
-      'bird': 'burung',
-      'fish': 'ikan',
-      'car': 'mobil',
-      'bicycle': 'sepeda',
-      'bike': 'sepeda',
-      'motorcycle': 'sepeda motor',
-      'bus': 'bus',
-      'train': 'kereta',
-      'airplane': 'pesawat terbang',
-      'cup': 'cangkir',
-      'mug': 'cangkir / mug',
-      'glass': 'gelas',
-      'plate': 'piring',
-      'bowl': 'mangkuk',
-      'spoon': 'sendok',
-      'fork': 'garpu',
-      'knife': 'pisau',
-      'bottle': 'botol',
-      'phone': 'telepon / ponsel',
-      'cell phone': 'ponsel / HP',
-      'mobile phone': 'ponsel / HP',
-      'laptop': 'laptop',
-      'computer': 'komputer',
-      'keyboard': 'papan ketik',
-      'mouse': 'tetikus',
-      'television': 'televisi',
-      'tv': 'televisi',
-      'remote': 'remot',
-      'remote control': 'remot kontrol',
-      'clock': 'jam',
-      'watch': 'jam tangan',
+      'eraser': 'penghapus',
+      'ruler': 'penggaris',
+      'sharpener': 'rautan',
+      'marker': 'spidol',
+      'glue': 'lem',
       'bag': 'tas',
-      'backpack': 'ransel',
-      'shoe': 'sepatu',
-      'shoes': 'sepatu',
-      'hat': 'topi',
-      'shirt': 'kemeja / kaus',
-      'pants': 'celana',
-      'flower': 'bunga',
-      'tree': 'pohon',
-      'leaf': 'daun',
-      'sun': 'matahari',
-      'moon': 'bulan',
-      'star': 'bintang',
-      'house': 'rumah',
-      'door': 'pintu',
-      'window': 'jendela',
-      'key': 'kunci',
-      'scissors': 'gunting',
-      'umbrella': 'payung',
+      'chair': 'kursi',
+      'clock': 'jam',
       'lamp': 'lampu',
-      'mirror': 'cermin',
-      'towel': 'handuk',
-      'toothbrush': 'sikat gigi',
-      'bread': 'roti',
-      'cake': 'kue',
-      'egg': 'telur',
-      'milk': 'susu',
-      'coffee': 'kopi',
-      'tea': 'teh',
-      'water': 'air',
-      'rice': 'nasi / beras'
+      'fan': 'kipas angin',
+      'broom': 'sapu',
+      'mop': 'pel',
+      'shoes': 'sepatu',
+      'cap': 'topi',
+      'pencil case': 'kotak pensil',
+      'mask': 'masker',
+      'board eraser': 'penghapus papan',
+      'scissors': 'gunting',
+      'flower vase': 'vas bunga',
+      'ball': 'bola',
+      'calculator': 'kalkulator',
+      'bicycle': 'sepeda',
+      'dipper': 'gayung',
+      'bucket': 'ember',
+      'brooch': 'bros',
+      'chicken': 'ayam',
+      'cat': 'kucing',
+      'door': 'pintu',
+      'doormat': 'keset',
+      'duster': 'kemoceng',
+      'glasses': 'kacamata',
+      'helmet': 'helm',
+      'key': 'kunci',
+      'necktie': 'dasi',
+      'padlock': 'gembok',
+      'roof': 'atap',
+      'socket': 'stopkontak',
+      'socks': 'kaos kaki',
+      'table': 'meja',
+      'trash can': 'tempat sampah',
+      'umbrella': 'payung',
+      'wallet': 'dompet',
+      'water bottle': 'botol minum',
+      'water faucet': 'keran air',
+      'whiteboard': 'papan tulis putih',
+      'window': 'jendela',
+      'laptop': 'laptop',
+      'lap top': 'laptop'
     };
 
-    async function translateToIndonesian(word) {
+    function getIndonesianMeaning(word) {
       const normalized = word.replace(/_/g, ' ').trim().toLowerCase();
-      if (!normalized) return '';
-
-      if (localDictionary[normalized]) {
-        return localDictionary[normalized];
-      }
-
-      if (translationCache.has(normalized)) {
-        return translationCache.get(normalized);
-      }
-
-      try {
-        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(normalized)}&langpair=en|id`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error('Translation request failed');
-        const data = await res.json();
-        const translated = data?.responseData?.translatedText?.trim();
-
-        if (translated && translated.toLowerCase() !== 'query length limit exceeded.') {
-          translationCache.set(normalized, translated);
-          return translated;
-        }
-      } catch (err) {
-        console.warn('Fallback translation unavailable for:', normalized, err);
-      }
-
-      return '';
+      return localDictionary[normalized] || '';
     }
 
     // Voice selalu menggunakan bahasa Inggris (en-US)
@@ -666,13 +608,13 @@
 
       const best = top5[0];
       const bestPct = (best.prob * 100).toFixed(1);
-      const initialBestId = localDictionary[best.label.trim().toLowerCase()] || 'Menerjemahkan...';
+      const bestIdMeaning = getIndonesianMeaning(best.label);
 
       document.getElementById('heroResult').innerHTML = `
         <div>
           <div class="hero-label">Detected Vocabulary</div>
           <div class="hero-word">${best.label}</div>
-          <div class="hero-translation" id="heroTranslation">🇮🇩 ${initialBestId}</div>
+          ${bestIdMeaning ? `<div class="hero-translation">🇮🇩 ${bestIdMeaning}</div>` : ''}
           <div class="hero-conf">Confidence: ${bestPct}%</div>
         </div>
         <button type="button" class="speak-btn" onclick="speakWord('${best.label.replace(/'/g, "\\'")}')" title="Listen pronunciation (English)">
@@ -686,15 +628,15 @@
 
       const listContainer = document.getElementById('resultsList');
       listContainer.innerHTML = '';
-      top5.forEach((item, idx) => {
+      top5.forEach(item => {
         const pct = (item.prob * 100).toFixed(1);
-        const quickId = localDictionary[item.label.trim().toLowerCase()];
+        const idMeaning = getIndonesianMeaning(item.label);
         listContainer.innerHTML += `
           <div class="pred-item">
             <div class="pred-header">
               <button type="button" class="pred-word-btn" onclick="speakWord('${item.label.replace(/'/g, "\\'")}')">
                 <span>${item.label}</span>
-                <span class="pred-id-meaning" id="idMeaning-${idx}">${quickId ? `(${quickId})` : ''}</span>
+                ${idMeaning ? `<span class="pred-id-meaning">(${idMeaning})</span>` : ''}
                 <span style="font-size:12px; opacity:0.6;">🔊</span>
               </button>
               <span class="pred-pct">${pct}%</span>
@@ -710,23 +652,6 @@
       statusBar.className = 'status-bar ready';
       statusText.innerText = 'Identification complete! Press Ctrl+V to test another';
       speakWord(best.label);
-
-      // Ambil terjemahan Bahasa Indonesia untuk Top-5 secara paralel
-      const translations = await Promise.all(top5.map(item => translateToIndonesian(item.label)));
-
-      const heroTranslationEl = document.getElementById('heroTranslation');
-      if (heroTranslationEl) {
-        heroTranslationEl.textContent = translations[0]
-          ? `🇮🇩 ${translations[0]}`
-          : '🇮🇩 Terjemahan belum tersedia';
-      }
-
-      translations.forEach((idWord, idx) => {
-        const meaningEl = document.getElementById(`idMeaning-${idx}`);
-        if (meaningEl && idWord) {
-          meaningEl.textContent = `(${idWord})`;
-        }
-      });
     }
 
     init();
