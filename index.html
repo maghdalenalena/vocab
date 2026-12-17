@@ -269,10 +269,24 @@
       text-transform: capitalize;
     }
 
-    .hero-conf {
+    .hero-translation {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 4px 10px;
+      border-radius: 999px;
       font-size: 13px;
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+
+    .hero-conf {
+      font-size: 12.5px;
       opacity: 0.9;
-      margin-top: 2px;
+      margin-top: 8px;
       font-weight: 500;
     }
 
@@ -321,6 +335,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       font-size: 13.5px;
       font-weight: 600;
       margin-bottom: 5px;
@@ -339,16 +354,24 @@
       gap: 6px;
       text-transform: capitalize;
       padding: 0;
+      text-align: left;
     }
 
     .pred-word-btn:hover {
       color: var(--primary);
     }
 
+    .pred-id-meaning {
+      color: var(--text-muted);
+      font-weight: 500;
+      font-size: 12.5px;
+    }
+
     .pred-pct {
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;
       font-size: 13px;
+      flex-shrink: 0;
     }
 
     .bar-track {
@@ -378,7 +401,7 @@
     <div class="header">
       <div class="badge">Visual Dictionary • 50 Words</div>
       <h1>SnapVocab</h1>
-      <p>Take a photo, upload, or paste an image to learn its English vocabulary & pronunciation.</p>
+      <p>Take a photo, upload, or paste an image to learn its English vocabulary, Indonesian meaning & pronunciation.</p>
     </div>
 
     <div class="card">
@@ -407,7 +430,7 @@
 
       <div class="results-section" id="resultsSection">
         <div class="hero-result" id="heroResult"></div>
-        <div class="list-title">Top-5 Confidence Breakdown (Tap word to listen)</div>
+        <div class="list-title">Top-5 Confidence Breakdown (Tap word to listen in English)</div>
         <div id="resultsList"></div>
       </div>
     </div>
@@ -417,7 +440,126 @@
 
   <script>
     let model, classes, isModelReady = false;
+    const translationCache = new Map();
 
+    // Kamus cepat Bahasa Inggris -> Bahasa Indonesia untuk kosakata umum
+    const localDictionary = {
+      'apple': 'apel',
+      'banana': 'pisang',
+      'orange': 'jeruk',
+      'grape': 'anggur',
+      'grapes': 'anggur',
+      'strawberry': 'stroberi',
+      'watermelon': 'semangka',
+      'pineapple': 'nanas',
+      'mango': 'mangga',
+      'lemon': 'lemon',
+      'book': 'buku',
+      'pen': 'pulpen',
+      'pencil': 'pensil',
+      'chair': 'kursi',
+      'table': 'meja',
+      'desk': 'meja tulis',
+      'bed': 'kasur / tempat tidur',
+      'sofa': 'sofa',
+      'couch': 'sofa',
+      'cat': 'kucing',
+      'dog': 'anjing',
+      'bird': 'burung',
+      'fish': 'ikan',
+      'car': 'mobil',
+      'bicycle': 'sepeda',
+      'bike': 'sepeda',
+      'motorcycle': 'sepeda motor',
+      'bus': 'bus',
+      'train': 'kereta',
+      'airplane': 'pesawat terbang',
+      'cup': 'cangkir',
+      'mug': 'cangkir / mug',
+      'glass': 'gelas',
+      'plate': 'piring',
+      'bowl': 'mangkuk',
+      'spoon': 'sendok',
+      'fork': 'garpu',
+      'knife': 'pisau',
+      'bottle': 'botol',
+      'phone': 'telepon / ponsel',
+      'cell phone': 'ponsel / HP',
+      'mobile phone': 'ponsel / HP',
+      'laptop': 'laptop',
+      'computer': 'komputer',
+      'keyboard': 'papan ketik',
+      'mouse': 'tetikus',
+      'television': 'televisi',
+      'tv': 'televisi',
+      'remote': 'remot',
+      'remote control': 'remot kontrol',
+      'clock': 'jam',
+      'watch': 'jam tangan',
+      'bag': 'tas',
+      'backpack': 'ransel',
+      'shoe': 'sepatu',
+      'shoes': 'sepatu',
+      'hat': 'topi',
+      'shirt': 'kemeja / kaus',
+      'pants': 'celana',
+      'flower': 'bunga',
+      'tree': 'pohon',
+      'leaf': 'daun',
+      'sun': 'matahari',
+      'moon': 'bulan',
+      'star': 'bintang',
+      'house': 'rumah',
+      'door': 'pintu',
+      'window': 'jendela',
+      'key': 'kunci',
+      'scissors': 'gunting',
+      'umbrella': 'payung',
+      'lamp': 'lampu',
+      'mirror': 'cermin',
+      'towel': 'handuk',
+      'toothbrush': 'sikat gigi',
+      'bread': 'roti',
+      'cake': 'kue',
+      'egg': 'telur',
+      'milk': 'susu',
+      'coffee': 'kopi',
+      'tea': 'teh',
+      'water': 'air',
+      'rice': 'nasi / beras'
+    };
+
+    async function translateToIndonesian(word) {
+      const normalized = word.replace(/_/g, ' ').trim().toLowerCase();
+      if (!normalized) return '';
+
+      if (localDictionary[normalized]) {
+        return localDictionary[normalized];
+      }
+
+      if (translationCache.has(normalized)) {
+        return translationCache.get(normalized);
+      }
+
+      try {
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(normalized)}&langpair=en|id`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Translation request failed');
+        const data = await res.json();
+        const translated = data?.responseData?.translatedText?.trim();
+
+        if (translated && translated.toLowerCase() !== 'query length limit exceeded.') {
+          translationCache.set(normalized, translated);
+          return translated;
+        }
+      } catch (err) {
+        console.warn('Fallback translation unavailable for:', normalized, err);
+      }
+
+      return '';
+    }
+
+    // Voice selalu menggunakan bahasa Inggris (en-US)
     function speakWord(word) {
       if (!('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
@@ -524,14 +666,16 @@
 
       const best = top5[0];
       const bestPct = (best.prob * 100).toFixed(1);
+      const initialBestId = localDictionary[best.label.trim().toLowerCase()] || 'Menerjemahkan...';
 
       document.getElementById('heroResult').innerHTML = `
         <div>
           <div class="hero-label">Detected Vocabulary</div>
           <div class="hero-word">${best.label}</div>
+          <div class="hero-translation" id="heroTranslation">🇮🇩 ${initialBestId}</div>
           <div class="hero-conf">Confidence: ${bestPct}%</div>
         </div>
-        <button type="button" class="speak-btn" onclick="speakWord('${best.label}')" title="Listen pronunciation">
+        <button type="button" class="speak-btn" onclick="speakWord('${best.label.replace(/'/g, "\\'")}')" title="Listen pronunciation (English)">
           <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
@@ -542,13 +686,15 @@
 
       const listContainer = document.getElementById('resultsList');
       listContainer.innerHTML = '';
-      top5.forEach(item => {
+      top5.forEach((item, idx) => {
         const pct = (item.prob * 100).toFixed(1);
+        const quickId = localDictionary[item.label.trim().toLowerCase()];
         listContainer.innerHTML += `
           <div class="pred-item">
             <div class="pred-header">
-              <button type="button" class="pred-word-btn" onclick="speakWord('${item.label}')">
+              <button type="button" class="pred-word-btn" onclick="speakWord('${item.label.replace(/'/g, "\\'")}')">
                 <span>${item.label}</span>
+                <span class="pred-id-meaning" id="idMeaning-${idx}">${quickId ? `(${quickId})` : ''}</span>
                 <span style="font-size:12px; opacity:0.6;">🔊</span>
               </button>
               <span class="pred-pct">${pct}%</span>
@@ -564,6 +710,23 @@
       statusBar.className = 'status-bar ready';
       statusText.innerText = 'Identification complete! Press Ctrl+V to test another';
       speakWord(best.label);
+
+      // Ambil terjemahan Bahasa Indonesia untuk Top-5 secara paralel
+      const translations = await Promise.all(top5.map(item => translateToIndonesian(item.label)));
+
+      const heroTranslationEl = document.getElementById('heroTranslation');
+      if (heroTranslationEl) {
+        heroTranslationEl.textContent = translations[0]
+          ? `🇮🇩 ${translations[0]}`
+          : '🇮🇩 Terjemahan belum tersedia';
+      }
+
+      translations.forEach((idWord, idx) => {
+        const meaningEl = document.getElementById(`idMeaning-${idx}`);
+        if (meaningEl && idWord) {
+          meaningEl.textContent = `(${idWord})`;
+        }
+      });
     }
 
     init();
